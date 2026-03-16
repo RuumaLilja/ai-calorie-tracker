@@ -1,0 +1,91 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Meal Log API",
+    "version": "1.0.0",
+    "description": "Save estimated meal logs to Google Sheets via Apps Script."
+  },
+  "servers": [
+    {
+      "url": "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec"
+    }
+  ],
+  "paths": {
+    "/macros/s/YOUR_DEPLOYMENT_ID/exec": {
+      "post": {
+        "operationId": "saveMealLog",
+        "summary": "Save a meal log row",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "timestamp": {
+                    "type": "string",
+                    "description": "ISO8601 datetime"
+                  },
+                  "meal_type": {
+                    "type": "string",
+                    "enum": ["breakfast", "lunch", "dinner", "snack"]
+                  },
+                  "input_text": {
+                    "type": "string"
+                  },
+                  "estimated_calories": {
+                    "type": "number"
+                  },
+                  "confidence": {
+                    "type": "string",
+                    "enum": ["high", "medium", "low"]
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": { "type": "string" },
+                        "amount_text": { "type": "string" },
+                        "calories": { "type": "number" }
+                      },
+                      "required": ["name", "calories"]
+                    }
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "timestamp",
+                  "meal_type",
+                  "input_text",
+                  "estimated_calories",
+                  "confidence",
+                  "items"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "saved_at": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
