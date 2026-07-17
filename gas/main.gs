@@ -1,10 +1,18 @@
-const SPREADSHEET_ID = 'YOUR_SPREDSHEET_ID';
+const SPREADSHEET_ID = '1xCVTuAC4T1NsmoXZfcmaUnrH5vX4gCQ1TomiEYFppO8';
 const SHEET_NAME = 'meal_logs';
 const TIMEZONE = 'Asia/Tokyo';
 
 function doPost(e) {
+  const lock = LockService.getScriptLock();
+
   try {
-    const raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
+    // 連続保存・同時実行対策
+    lock.waitLock(10000);
+
+    const raw = e && e.postData && e.postData.contents
+      ? e.postData.contents
+      : '{}';
+
     const body = JSON.parse(raw);
 
     const timestamp = body.timestamp || new Date().toISOString();
@@ -16,24 +24,22 @@ function doPost(e) {
     const note = body.note || '';
 
     const dateObj = new Date(timestamp);
+
+    if (isNaN(dateObj.getTime())) {
+      throw new Error('Invalid timestamp: ' + timestamp);
+    }
+
     const date = Utilities.formatDate(dateObj, TIMEZONE, 'yyyy/MM/dd');
     const month = Utilities.formatDate(dateObj, TIMEZONE, 'yyyy-MM');
 
-    const sheet = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName(SHEET_NAME);
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const sheet = ss.getSheetByName(SHEET_NAME);
 
-    const colAValues = sheet.getRange('A:A').getValues().flat();
-    let lastDataRow = 1;
-
-    for (let i = colAValues.length - 1; i >= 1; i--) {
-      if (colAValues[i] !== '') {
-        lastDataRow = i + 1;
-        break;
-      }
+    if (!sheet) {
+      throw new Error('Sheet not found: ' + SHEET_NAME);
     }
 
-    const targetRow = lastDataRow + 1;
-
-    sheet.getRange(targetRow, 1, 1, 9).setValues([[
+    const rowValues = [
       timestamp,
       mealType,
       inputText,
@@ -43,14 +49,19 @@ function doPost(e) {
       note,
       date,
       month
-    ]]);
+    ];
+
+    // appendRowで末尾に安全に追記
+    sheet.appendRow(rowValues);
+
+    const savedRow = sheet.getLastRow();
 
     return ContentService
       .createTextOutput(JSON.stringify({
         ok: true,
         message: 'saved',
         saved_at: timestamp,
-        row: targetRow
+        row: savedRow
       }))
       .setMimeType(ContentService.MimeType.JSON);
 
@@ -58,8 +69,16 @@ function doPost(e) {
     return ContentService
       .createTextOutput(JSON.stringify({
         ok: false,
-        error: String(err)
+        error: String(err),
+        stack: err && err.stack ? String(err.stack) : ''
       }))
       .setMimeType(ContentService.MimeType.JSON);
+
+  } finally {
+    try {
+      lock.releaseLock();
+    } catch (e) {
+      // lock未取得・すでに解放済みの場合のエラー回避
+    }
   }
 }
